@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachSharedScope } from '../src/shared-scope.js';
+import { attachSharedScope, withLiveViewFilter } from '../src/shared-scope.js';
 
 test('没有数据事件时，视图筛选改变仍会重新读取汇总；不重复查询相同范围', async () => {
   let tick;
@@ -25,6 +25,17 @@ test('没有数据事件时，视图筛选改变仍会重新读取汇总；不�
   await binding.refresh(true);
   assert.equal(queries, 3);
   binding.dispose();
+});
+
+test('刷新条件时保留专用视图身份和各字段的汇总定义', () => {
+  const range = { type: 'VIEW', viewId: 'synthetic-view', viewName: 'Example view' };
+  const conditions = [{ tableId: 'synthetic-table', dataRange: range, groups: [{ fieldId: 'synthetic-month' }], series: [{ fieldId: 'synthetic-spend', rollup: 'SUM' }] }];
+  const info = { conjunction: 'and', conditions: [] };
+  const result = withLiveViewFilter(conditions, info);
+  assert.deepEqual(result[0].dataRange, { ...range, filterInfo: info });
+  assert.equal(result[0].series, conditions[0].series);
+  assert.equal(result[0].groups, conditions[0].groups);
+  assert.equal(conditions[0].dataRange, range);
 });
 
 test('查询结果触发的宿主通知不会反复请求自身，缺失通知由分钟刷新覆盖', async () => {

@@ -30,3 +30,12 @@ export function attachSharedScope({ getFilter, getAggregate }, { onData, onError
     dispose() { stopped = true; unschedule(timer); },
   };
 }
+
+// Keep the saved view identity when refreshing its current filter metadata.
+// Changing VIEW to ALL can invalidate other charts sharing that source.
+export function withLiveViewFilter(conditions, info) {
+  return conditions.map(condition => ({
+    ...condition,
+    dataRange: { ...condition.dataRange, filterInfo: info || { conjunction: 'and', conditions: [] } },
+  }));
+}
