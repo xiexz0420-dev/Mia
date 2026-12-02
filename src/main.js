@@ -3,7 +3,7 @@ import { METRICS, calculateCost, formatCost, readAggregateTotals, createDataCond
 import { attachViewData } from './view-controller.js';
 import { FILTER_DIMENSIONS } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
-import { initializeParameters } from './parameters.js';
+import { initializeParameters, getParameterStore } from './parameters.js';
 import { MATCH_FIELD, MASKED_FIELDS } from './parameter-model.js';
 import './style.css';
 
@@ -290,11 +290,36 @@ async function start() {
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });
   cleanup.push(binding.dispose);
-  // Refresh the same fixed aggregate scope as a fallback for delayed host events.
-  const refreshTimer = setInterval(() => {
-    if (metric !== 'FILTERS' && document.visibilityState === 'visible') binding.refresh();
-  }, 5000);
-  cleanup.push(() => clearInterval(refreshTimer));
+  if (metric !== 'FILTERS') {
+    let refreshTimer;
+    let stopped = false;
+    const subscriptions = [];
+    const requestRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { if (!stopped) binding.refresh(); }, 1500);
+    };
+    cleanup.push(() => { stopped = true; clearTimeout(refreshTimer); for (const off of subscriptions) off(); });
+    // Selector writes and hourly source changes trigger fresh aggregates. A query
+    // response cannot trigger another query, and unchanged selectors do no work.
+    (async () => {
+      const store = await getParameterStore();
+      let previous = null;
+      const checkParameters = async () => {
+        const state = JSON.stringify(await Promise.all(FILTER_DIMENSIONS.map(d => store.read(d.key))));
+        if (stopped) return;
+        if (previous !== null && state !== previous) requestRefresh();
+        previous = state;
+      };
+      await checkParameters();
+      if (stopped) return;
+      subscriptions.push(store.listen(() => { checkParameters().catch(() => {}); }));
+      const poll = setInterval(() => { if (document.visibilityState === 'visible') checkParameters().catch(() => {}); }, 15000);
+      subscriptions.push(() => clearInterval(poll));
+      const source = await base.getTableById(currentConfig.dataConditions[0].tableId);
+      if (stopped) return;
+      subscriptions.push(source.onRecordAdd(requestRefresh), source.onRecordModify(requestRefresh), source.onRecordDelete(requestRefresh));
+    })().catch(() => {});
+  }
   await binding.refresh();
 }
 
