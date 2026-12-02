@@ -7,11 +7,12 @@ test('没有数据事件时，视图筛选改变仍会重新读取汇总；不�
   let filter = { conjunction: 'and', conditions: [] };
   const values = [];
   let queries = 0;
+  let clock = 0;
   const binding = attachSharedScope({
     getFilter: async () => filter,
     getAggregate: async info => { queries++; return info.conditions.length ? [[20, 200, 40, 10]] : [[100, 1000, 100, 20]]; },
   }, { onData: data => values.push(data), onError: () => assert.fail('汇总不应失败') }, {
-    schedule: fn => { tick = fn; return 1; }, unschedule() {},
+    schedule: fn => { tick = fn; return 1; }, unschedule() {}, now: () => clock,
   });
   await binding.refresh();
   await tick();
@@ -20,8 +21,26 @@ test('没有数据事件时，视图筛选改变仍会重新读取汇总；不�
   await tick();
   assert.equal(queries, 2);
   assert.deepEqual(values.at(-1), [[20, 200, 40, 10]]);
+  clock = 2000;
   await binding.refresh(true);
   assert.equal(queries, 3);
+  binding.dispose();
+});
+
+test('查询结果触发的宿主通知不会反复请求自身，缺失通知由分钟刷新覆盖', async () => {
+  let binding;
+  let tick;
+  let clock = 0;
+  let queries = 0;
+  binding = attachSharedScope({ getFilter: async () => null, getAggregate: async () => { queries++; return []; } }, {
+    onData: () => { binding.refresh(true); }, onError: () => assert.fail('不应失败'),
+  }, { schedule: fn => { tick = fn; return 1; }, unschedule() {}, now: () => clock });
+  await binding.refresh(true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(queries, 1);
+  clock = 61000;
+  await tick();
+  assert.equal(queries, 2);
   binding.dispose();
 });
 

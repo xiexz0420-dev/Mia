@@ -260,6 +260,9 @@ async function start() {
     byId('metric-status').textContent = '示例数据 · 尚未连接飞书';
     return;
   }
+  // Tell the host the HTML is ready before waiting for metadata RPCs. Data and
+  // filter options finish loading afterwards; the frame must remain visible.
+  dashboard.setRendered().catch(() => {});
   if (dashboard.state !== DashboardState.Create) applyConfig(await dashboard.getConfig());
   if (configuring) { await configure(); return; }
   await applyDisplayConfig(currentConfig);
@@ -267,7 +270,13 @@ async function start() {
   cleanup.push(() => sharedScope?.dispose());
   const binding = attachViewData(dashboard, {
     onConfig: applyDisplayConfig,
-    onData: data => metric === 'FILTERS' ? filterUI.setOptions(data) : sharedScope ? sharedScope.refresh(true) : renderData(data),
+    onData: data => {
+      if (metric === 'FILTERS') {
+        filterUI.setOptions(data);
+        dashboard.setRendered().catch(() => {});
+      } else if (sharedScope) sharedScope.refresh(true);
+      else renderData(data);
+    },
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });
   cleanup.push(binding.dispose);

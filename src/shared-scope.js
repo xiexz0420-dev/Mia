@@ -1,26 +1,25 @@
 // Poll only view-filter metadata. Fetch aggregate values when that metadata changes
 // or when the host reports new source data. Never enumerate records.
-export function attachSharedScope({ getFilter, getAggregate }, { onData, onError }, { schedule = setInterval, unschedule = clearInterval } = {}) {
+export function attachSharedScope({ getFilter, getAggregate }, { onData, onError }, { schedule = setInterval, unschedule = clearInterval, now = Date.now } = {}) {
   let signature;
   let pending = null;
-  let forceAgain = false;
+  let lastRead = -Infinity;
   let stopped = false;
 
   function refresh(force = false) {
     if (stopped) return Promise.resolve();
-    if (pending) { forceAgain ||= force; return pending; }
+    // Preview requests can also generate host notifications. Do not feed those
+    // notifications back into an endless aggregate-request loop.
+    if (pending || (force && now() - lastRead < 1000)) return pending || Promise.resolve();
     pending = (async () => {
-      let mustRead = force;
-      do {
-        forceAgain = false;
-        const filter = await getFilter();
-        const next = JSON.stringify(filter);
-        if (mustRead || next !== signature) {
-          const data = await getAggregate(filter);
-          if (!stopped) { signature = next; onData(data); }
-        }
-        mustRead = forceAgain;
-      } while (!stopped && forceAgain);
+      const filter = await getFilter();
+      const next = JSON.stringify(filter);
+      // The minute refresh also covers source changes whose host notification
+      // arrived while a previous request was still running.
+      if (force || next !== signature || now() - lastRead >= 60000) {
+        const data = await getAggregate(filter);
+        if (!stopped) { signature = next; lastRead = now(); onData(data); }
+      }
     })().catch(() => { if (!stopped) onError(); }).finally(() => { pending = null; });
     return pending;
   }
