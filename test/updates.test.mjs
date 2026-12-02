@@ -50,6 +50,35 @@ test('较早请求迟到时，不覆盖更新后的筛选结果', async () => {
   binding.dispose();
 });
 
+test('首次汇总请求没有返回时，只重试一次并显示有效结果', async () => {
+  const host = fakeHost([]);
+  let calls = 0;
+  host.getData = () => ++calls === 1 ? new Promise(() => {}) : Promise.resolve([[12, 120, 24, 6]]);
+  let latest;
+  const binding = attachViewData(host, { onConfig() {}, onData: data => { latest = data; }, onError: () => assert.fail('第二次读取应成功') }, { requestTimeoutMs: 5 });
+  await binding.refresh();
+  assert.equal(calls, 2);
+  assert.deepEqual(latest, [[12, 120, 24, 6]]);
+  binding.dispose();
+});
+
+test('旧查询等待期间更改配置，旧查询结束后读取新配置数据', async () => {
+  const host = fakeHost([]);
+  let resolveOld;
+  let calls = 0;
+  host.getData = () => ++calls === 1 ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve([[24, 240, 48, 12]]);
+  const values = [];
+  const binding = attachViewData(host, { onConfig() {}, onData: data => values.push(data), onError: () => assert.fail('读取不应失败') });
+  const first = binding.refresh();
+  host.changeConfig({ example: true });
+  await new Promise(resolve => setImmediate(resolve));
+  resolveOld([[1, 1, 1, 1]]);
+  await first;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(values, [[[24, 240, 48, 12]]]);
+  binding.dispose();
+});
+
 test('异步重建筛选卡后才接收数据，期间的数据通知不会交给旧控件', async () => {
   const host = fakeHost([[200, 10000, 400, 100]]);
   let finishSetup;

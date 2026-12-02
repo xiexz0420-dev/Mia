@@ -1,6 +1,6 @@
 import { base, FieldType } from '@lark-base-open/js-sdk';
 import { FILTER_DIMENSIONS } from './filter-model.js';
-import { PARAMETER_TABLE, PARAMETER_MARKER_FIELD, PARAMETER_MARKER, PARAMETER_DESCRIPTION, MATCH_FIELD, MONTH_MATCH_FIELD, parameterFieldName, encodeParameter, decodeParameter, createMatchFormula } from './parameter-model.js';
+import { PARAMETER_TABLE, PARAMETER_MARKER_FIELD, PARAMETER_MARKER, PARAMETER_DESCRIPTION, MATCH_FIELD, MONTH_MATCH_FIELD, MASKED_FIELDS, parameterFieldName, encodeParameter, decodeParameter, createMatchFormula } from './parameter-model.js';
 
 const textCell = value => value ? [{ type: 'text', text: value }] : null;
 
@@ -69,11 +69,13 @@ export async function initializeParameters(sourceTableId) {
   const definitions = [
     { name: MATCH_FIELD, formula: createMatchFormula() },
     { name: MONTH_MATCH_FIELD, formula: createMatchFormula(FILTER_DIMENSIONS.filter(dimension => dimension.key === 'month')) },
+    ...Object.values(MASKED_FIELDS).map(field => ({ name: field.name, formula: `IF([${MATCH_FIELD}]=1,[${field.source}],0)` })),
   ];
   for (const definition of definitions) {
     const existing = fields.find(field => field.name === definition.name);
     if (existing) {
-      const owned = existing.description?.content?.includes(PARAMETER_DESCRIPTION) || existing.property?.formula?.includes(PARAMETER_TABLE) || existing.property?.formula?.includes(store.table.id);
+      const match = fields.find(field => field.name === MATCH_FIELD);
+      const owned = existing.description?.content?.includes(PARAMETER_DESCRIPTION) || existing.property?.formula?.includes(PARAMETER_TABLE) || existing.property?.formula?.includes(store.table.id) || (match && existing.property?.formula?.includes(match.id));
       if (existing.type !== FieldType.Formula || !owned) throw new Error('同名标记已存在，请检查后重试');
       continue;
     }

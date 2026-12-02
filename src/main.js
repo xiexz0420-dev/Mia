@@ -4,7 +4,7 @@ import { attachViewData } from './view-controller.js';
 import { FILTER_DIMENSIONS } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
 import { initializeParameters } from './parameters.js';
-import { MATCH_FIELD, createMatchRange } from './parameter-model.js';
+import { MATCH_FIELD, MASKED_FIELDS } from './parameter-model.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -114,7 +114,8 @@ async function loadCategories(savedFields = {}) {
   const options = [{ value: '', label: '请选择数值字段' }, ...categories.map(item => ({ value: item.fieldId, label: item.fieldName }))];
   for (const key of fieldKeys) {
     const matching = fieldHints[key].map(hint => categories.find(item => item.fieldName === hint)).find(Boolean);
-    selectOptions(byId(`${key}-select`), options, savedFields[key] || matching?.fieldId || '');
+    const masked = categories.find(item => item.fieldName === MASKED_FIELDS[key].name);
+    selectOptions(byId(`${key}-select`), options, masked?.fieldId || savedFields[key] || matching?.fieldId || '');
   }
   const savedDimensions = currentConfig?.customConfig?.filterDimensions || [];
   byId('dimension-fields').replaceChildren();
@@ -151,7 +152,8 @@ function getDraftConfig() {
   const condition = createDataCondition(byId('table-select').value, fields, groupFieldId);
   const match = allCategories.find(field => field.fieldName === MATCH_FIELD);
   if (!match) throw new Error('请先初始化共享筛选参数');
-  condition.dataRange = createMatchRange({ id: match.fieldId, name: match.fieldName, type: match.fieldType });
+  if (fieldKeys.some(key => !allCategories.some(field => field.fieldId === fields[key] && field.fieldName === MASKED_FIELDS[key].name))) throw new Error('请先初始化完整的共享筛选计算字段');
+  condition.dataRange = { type: 'ALL' };
 
   return { dataConditions: [condition], customConfig: { version: 1, metric: byId('metric-select').value } };
 }
@@ -255,6 +257,11 @@ async function start() {
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });
   cleanup.push(binding.dispose);
+  // Refresh the same fixed aggregate scope as a fallback for delayed host events.
+  const refreshTimer = setInterval(() => {
+    if (metric !== 'FILTERS' && document.visibilityState === 'visible') binding.refresh();
+  }, 5000);
+  cleanup.push(() => clearInterval(refreshTimer));
   await binding.refresh();
 }
 

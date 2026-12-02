@@ -1,18 +1,37 @@
 // Listen only to host aggregate/configuration events. Never poll raw records.
-export function attachViewData(host, { onConfig, onData, onError }) {
+export function attachViewData(host, { onConfig, onData, onError }, { requestTimeoutMs = 10000 } = {}) {
   let version = 0;
   let stopped = false;
   let configVersion = 0;
   let configuring = false;
   let configQueue = Promise.resolve();
+  let pending = false;
+  let refreshAfterCurrent = false;
 
-  async function refresh() {
+  function readData() {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('aggregate request timeout')), requestTimeoutMs);
+      host.getData().then(data => { clearTimeout(timer); resolve(data); }, error => { clearTimeout(timer); reject(error); });
+    });
+  }
+
+  async function refresh(afterConfig = false) {
+    if (stopped) return;
+    if (pending) { refreshAfterCurrent ||= afterConfig; return; }
+    pending = true;
     const requested = ++version;
     try {
-      const data = await host.getData();
+      let data;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try { data = await readData(); break; }
+        catch (error) { if (stopped || requested !== version) return; if (attempt) throw error; }
+      }
       if (!stopped && requested === version) onData(data);
     } catch {
       if (!stopped && requested === version) onError();
+    } finally {
+      pending = false;
+      if (refreshAfterCurrent && !stopped) { refreshAfterCurrent = false; refresh(); }
     }
   }
 
@@ -32,7 +51,7 @@ export function attachViewData(host, { onConfig, onData, onError }) {
       await onConfig(event.data);
       if (stopped || requested !== configVersion) return;
       configuring = false;
-      await refresh();
+      await refresh(true);
     }).catch(() => {
       if (!stopped && requested === configVersion) {
         configuring = false;
