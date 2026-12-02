@@ -1,9 +1,10 @@
 import { dashboard, base, DashboardState, FieldType } from '@lark-base-open/js-sdk';
 import { METRICS, calculateCost, formatCost, readAggregateTotals, createDataCondition } from './metrics.js';
 import { attachViewData } from './view-controller.js';
-import { FILTER_DIMENSIONS, assertDedicatedView } from './filter-model.js';
+import { FILTER_DIMENSIONS } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
-import { attachSharedScope, withLiveViewFilter } from './shared-scope.js';
+import { initializeParameters } from './parameters.js';
+import { MATCH_FIELD, createMatchRange } from './parameter-model.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -21,7 +22,6 @@ let generation = 0;
 let allCategories = [];
 let availableViews = [];
 let filterUI = null;
-let sharedScope = null;
 const configuring = dashboard.state === DashboardState.Create || dashboard.state === DashboardState.Config;
 const cleanup = [];
 
@@ -69,8 +69,6 @@ function applyConfig(config) {
 }
 
 async function applyDisplayConfig(config) {
-  sharedScope?.dispose();
-  sharedScope = null;
   applyConfig(config);
   filterUI?.dispose();
   filterUI = null;
@@ -79,22 +77,7 @@ async function applyDisplayConfig(config) {
   document.querySelector('.metric').hidden = filters;
   byId('filter-panel').hidden = !filters;
   if (filters) filterUI = await createFilterView(config, byId('filter-panel'));
-  else {
-    const condition = config.dataConditions?.[0];
-    const range = condition?.dataRange;
-    if (range?.type === 'VIEW' && range.viewName?.startsWith('看板筛选专用')) {
-      const table = await base.getTableById(condition.tableId);
-      const view = await table.getViewById(range.viewId);
-      sharedScope = attachSharedScope({
-        getFilter: () => view.getFilterInfo(),
-        getAggregate: info => dashboard.getPreviewData(withLiveViewFilter(config.dataConditions, info)),
-      }, {
-        onData: renderData,
-        onError: () => showError('无法更新当前筛选的成本，请稍后重试'),
-      });
-      await sharedScope.refresh(true);
-    }
-  }
+
 }
 
 function syncMode() {
@@ -111,7 +94,8 @@ function syncMode() {
     select.disabled = !active;
     select.parentElement.hidden = !active;
   }
-  if (filters && !byId('view-select').value) byId('view-select').value = availableViews.find(view => view.viewName.startsWith('看板筛选专用'))?.viewId || '';
+  byId('view-select').disabled = true;
+  byId('view-select').value = '';
 }
 
 async function loadViews(preferred) {
@@ -151,7 +135,6 @@ async function loadCategories(savedFields = {}) {
 function getDraftConfig() {
   const selectedView = availableViews.find(view => view.viewId === byId('view-select').value);
   if (byId('metric-select').value === 'FILTERS') {
-    assertDedicatedView(selectedView?.viewName);
     const dimensions = FILTER_DIMENSIONS.filter(dimension => dimension.key === byId('filter-dimension-select').value).map(dimension => {
       const field = allCategories.find(item => item.fieldId === byId(`dimension-${dimension.key}`).value);
       if (!field) throw new Error(`请选择${dimension.label}字段`);
@@ -160,17 +143,16 @@ function getDraftConfig() {
     if (new Set(dimensions.map(item => item.fieldId)).size !== dimensions.length) throw new Error('筛选字段不能重复');
     const quantity = allCategories.find(item => item.fieldName === '数量_数值');
     if (!quantity) throw new Error('需要数量_数值字段来汇总筛选分组');
-    return { dataConditions: [{ tableId: byId('table-select').value, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: [{ fieldId: quantity.fieldId, rollup: 'SUM' }] }], customConfig: { version: 2, metric: 'FILTERS', filterViewId: selectedView.viewId, filterViewName: selectedView.viewName, filterDimensions: dimensions } };
+    return { dataConditions: [{ tableId: byId('table-select').value, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: [{ fieldId: quantity.fieldId, rollup: 'SUM' }] }], customConfig: { version: 3, metric: 'FILTERS', filterBackend: 'parameters', filterDimensions: dimensions } };
   }
   const fields = Object.fromEntries(fieldKeys.map(key => [key, byId(`${key}-select`).value]));
   const groupFieldId = byId('group-select').value;
   if (!groupFieldId) throw new Error('请选择月份字段');
   const condition = createDataCondition(byId('table-select').value, fields, groupFieldId);
-  // Keep a previously saved explicit view/filter, while allowing the host to apply
-  // the dashboard's global filters before calculating these four sums.
-  const previous = currentConfig?.dataConditions?.[0];
-  if (selectedView) condition.dataRange = { type: 'VIEW', viewId: selectedView.viewId, viewName: selectedView.viewName };
-  else if (previous?.tableId === condition.tableId && previous.dataRange?.type === 'ALL') condition.dataRange = previous.dataRange;
+  const match = allCategories.find(field => field.fieldName === MATCH_FIELD);
+  if (!match) throw new Error('请先初始化共享筛选参数');
+  condition.dataRange = createMatchRange({ id: match.fieldId, name: match.fieldName, type: match.fieldType });
+
   return { dataConditions: [condition], customConfig: { version: 1, metric: byId('metric-select').value } };
 }
 
@@ -221,17 +203,12 @@ async function configure() {
   byId('create-view-button').addEventListener('click', async () => {
     const button = byId('create-view-button');
     button.disabled = true;
-    byId('config-status').textContent = '正在创建专用筛选视图…';
+    byId('config-status').textContent = '正在初始化专用筛选参数和计算标记…';
     try {
-      const table = await base.getTableById(byId('table-select').value);
-      const created = await table.addView({ name: '看板筛选专用', type: 1 });
-      await loadViews(created.viewId);
-      if (!availableViews.some(view => view.viewId === created.viewId)) {
-        availableViews.push({ type: 'VIEW', viewId: created.viewId, viewName: '看板筛选专用' });
-        selectOptions(byId('view-select'), [{ value: '', label: '全部数据' }, ...availableViews.map(view => ({ value: view.viewId, label: view.viewName }))], created.viewId);
-      }
-      byId('config-status').textContent = '专用筛选视图已创建，源表记录未修改';
-    } catch { byId('config-status').textContent = '飞书未允许插件创建视图，可先在明细表手动创建“看板筛选专用”视图'; }
+      await initializeParameters(byId('table-select').value);
+      await loadCategories();
+      byId('config-status').textContent = '共享筛选参数已就绪；原投放字段未修改';
+    } catch (error) { byId('config-status').textContent = error instanceof Error ? error.message : '初始化失败'; }
     finally { button.disabled = false; }
   });
   byId('preview-button').addEventListener('click', () => {
@@ -267,15 +244,13 @@ async function start() {
   if (configuring) { await configure(); return; }
   await applyDisplayConfig(currentConfig);
   cleanup.push(() => filterUI?.dispose());
-  cleanup.push(() => sharedScope?.dispose());
   const binding = attachViewData(dashboard, {
     onConfig: applyDisplayConfig,
     onData: data => {
       if (metric === 'FILTERS') {
         filterUI.setOptions(data);
         dashboard.setRendered().catch(() => {});
-      } else if (sharedScope) sharedScope.refresh(true);
-      else renderData(data);
+      } else renderData(data);
     },
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });
@@ -285,6 +260,6 @@ async function start() {
 
 window.addEventListener('pagehide', () => { for (const unsubscribe of cleanup) unsubscribe(); }, { once: true });
 start().catch(() => {
-  if (metric === 'FILTERS' && !configuring) byId('filter-panel').textContent = '无法读取专用视图筛选，请检查飞书是否允许此组件操作视图';
+  if (metric === 'FILTERS' && !configuring) byId('filter-panel').textContent = '请在组件配置中初始化共享筛选参数';
   else showError('组件尚未连接飞书，请在仪表盘内配置');
 });

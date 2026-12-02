@@ -1,14 +1,12 @@
-import { base } from '@lark-base-open/js-sdk';
-import { assertDedicatedView, getDimensionSelection, planDimensionChange, readFilterOptions } from './filter-model.js';
+import { readFilterOptions } from './filter-model.js';
+import { getParameterStore } from './parameters.js';
 
 export async function createFilterView(config, root) {
   const settings = config.customConfig;
-  assertDedicatedView(settings.filterViewName);
-  const table = await base.getTableById(config.dataConditions[0].tableId);
-  const view = await table.getViewById(settings.filterViewId);
+  const store = await getParameterStore();
   const dimensions = settings.filterDimensions;
   root.classList.toggle('single-filter', dimensions.length === 1);
-  let info = await view.getFilterInfo();
+  const selections = Object.fromEntries(await Promise.all(dimensions.map(async dimension => [dimension.key, await store.read(dimension.key)])));
   let values = {};
   let busy = false;
   let disposed = false;
@@ -23,7 +21,7 @@ export async function createFilterView(config, root) {
   function render() {
     cards.replaceChildren();
     for (const dimension of dimensions) {
-      const selected = getDimensionSelection(info, dimension);
+      const selected = selections[dimension.key];
       const card = document.createElement('section');
       card.className = 'filter-card';
       const heading = document.createElement('h2');
@@ -66,26 +64,26 @@ export async function createFilterView(config, root) {
     status.textContent = '正在更新筛选…';
     render();
     try {
-      info = await view.getFilterInfo();
-      const operation = planDimensionChange(info, dimension, value, crypto.randomUUID());
-      if (operation) {
-        // Change the dedicated view's filter configuration only, never records.
-        await view.setFilter(operation.type, operation.params);
-        await view.applySetting();
-      }
-      info = await view.getFilterInfo();
+      await store.write(dimension.key, value);
+      selections[dimension.key] = await store.read(dimension.key);
       status.textContent = '';
     } catch {
-      status.textContent = '未能更新专用视图筛选，请检查飞书权限';
+      status.textContent = '未能保存筛选参数，请检查飞书权限';
     } finally {
       busy = false;
       if (!disposed) render();
     }
   }
 
+  const off = store.listen(async () => {
+    try {
+      for (const dimension of dimensions) selections[dimension.key] = await store.read(dimension.key);
+      if (!disposed && !busy) render();
+    } catch {}
+  });
   render();
   return {
     setOptions(data) { values = readFilterOptions(data, dimensions); if (!disposed) render(); },
-    dispose() { disposed = true; },
+    dispose() { disposed = true; off(); },
   };
 }
