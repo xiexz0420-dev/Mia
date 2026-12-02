@@ -1,13 +1,20 @@
 :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1f2329; background: #fff; }
 * { box-sizing: border-box; }
-body { margin: 0; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 [hidden] { display: none !important; }
-#app { display: flex; min-height: 100dvh; }
-.metric { flex: 1; min-width: 0; padding: 20px; display: flex; flex-direction: column; justify-content: center; }
-h1 { margin: 0 0 20px; font-size: 1rem; line-height: 1.5; font-weight: 500; }
-.amount { font-variant-numeric: tabular-nums; font-size: clamp(2rem, 9vw, 3rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-#metric-status { margin: 14px 0 0; font-size: .875rem; line-height: 1.5; color: #646a73; }
+#app { display: flex; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+.metric { flex: 1; min-width: 0; min-height: 0; padding: clamp(6px, 6vh, 10px) clamp(12px, 5vw, 20px); display: flex; flex-direction: column; justify-content: flex-start; }
+h1 { margin: 0 0 8px; font-size: 14px; line-height: 1.4; font-weight: 500; }
+.amount { font-variant-numeric: tabular-nums; font-size: clamp(20px, min(10vw, 40vh), 32px); font-weight: 700; line-height: 1.15; white-space: nowrap; }
+#metric-status { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: #646a73; }
 #metric-status:empty { display: none; }
+/* The dashboard already supplies the card title. Keep the iframe compact even
+   while the SDK is connecting, without depending on a late host-view class. */
+#app:not(.config-mode):not(.preview-mode) h1 { display: none; }
+html.configuration, .configuration body { height: auto; min-height: 100%; overflow: auto; }
+#app.config-mode { height: auto; min-height: 100dvh; overflow: visible; }
+.config-mode .metric { min-height: 170px; padding: 20px; justify-content: center; }
+.preview-mode .metric { justify-content: center; }
 #settings { flex: 0 0 340px; padding: 24px; border-left: 1px solid #e5e6eb; }
 h2 { margin: 0 0 12px; font-size: 1.125rem; }
 .description { color: #646a73; font-size: .875rem; line-height: 1.6; }
@@ -19,7 +26,5 @@ button:disabled { cursor: wait; opacity: .6; }
 .actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 #config-status { font-size: .875rem; line-height: 1.6; color: #646a73; }
 .demo-bar { width: 45%; height: 8px; background: #ff8355; border-radius: 4px; margin-top: 24px; }
-@media (max-width: 650px) { #app.config-mode { flex-direction: column; } #settings { flex-basis: auto; border-left: 0; border-top: 1px solid #e5e6eb; } .metric { min-height: 170px; } }
-.host-view .metric { min-height: 0; padding: 8px 20px 20px; justify-content: flex-start; }
-.host-view h1 { display: none; }
-.host-view .amount { font-size: 36px; line-height: 1.15; }
+@media (max-width: 650px) { #app.config-mode { flex-direction: column; } #settings { flex-basis: auto; border-left: 0; border-top: 1px solid #e5e6eb; } }
+@media (max-height: 80px) { #app:not(.config-mode) #metric-status { display: none; } }

@@ -96,6 +96,7 @@ async function preview() {
 }
 
 async function configure() {
+  document.documentElement.classList.add('configuration');
   byId('settings').hidden = false;
   byId('app').classList.add('config-mode');
   // Metadata only: table names and field names/types. No record API is called.
@@ -135,14 +136,13 @@ async function configure() {
 async function start() {
   if (window.parent === window) {
     // Synthetic preview only. No actual business data, IDs, or credentials are shipped.
+    byId('app').classList.add('preview-mode');
     renderTotals({ spend: 200, exposure: 10000, reading: 400, engagement: 100 });
     byId('metric-status').textContent = '示例数据 · 尚未连接飞书';
     return;
   }
   if (dashboard.state !== DashboardState.Create) applyConfig(await dashboard.getConfig());
   if (configuring) { await configure(); return; }
-  // Feishu already shows the configured card title above its iframe.
-  byId('app').classList.add('host-view');
   const binding = attachViewData(dashboard, {
     onConfig: applyConfig,
     onData: renderData,
