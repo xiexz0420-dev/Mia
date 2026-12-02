@@ -62,6 +62,7 @@ function applyConfig(config) {
   const requestedMetric = config.customConfig?.metric;
   metric = requestedMetric === 'FILTERS' || Object.hasOwn(METRICS, requestedMetric) ? requestedMetric : 'CPM';
   byId('metric-select').value = metric;
+  byId('filter-dimension-select').value = config.customConfig?.filterDimensions?.[0]?.key || 'month';
   byId('metric-title').textContent = metric === 'FILTERS' ? '卡片筛选' : METRICS[metric].title;
 }
 
@@ -70,8 +71,15 @@ function syncMode() {
   byId('cost-fields').hidden = filters;
   byId('dimension-fields').hidden = !filters;
   byId('create-view-button').hidden = !filters;
+  byId('filter-dimension-setting').hidden = !filters;
   for (const select of byId('cost-fields').querySelectorAll('select')) select.disabled = filters;
-  for (const select of byId('dimension-fields').querySelectorAll('select')) select.disabled = !filters;
+  for (const dimension of FILTER_DIMENSIONS) {
+    const select = byId(`dimension-${dimension.key}`);
+    if (!select) continue;
+    const active = filters && dimension.key === byId('filter-dimension-select').value;
+    select.disabled = !active;
+    select.parentElement.hidden = !active;
+  }
   if (filters && !byId('view-select').value) byId('view-select').value = availableViews.find(view => view.viewName.startsWith('看板筛选专用'))?.viewId || '';
 }
 
@@ -113,7 +121,7 @@ function getDraftConfig() {
   const selectedView = availableViews.find(view => view.viewId === byId('view-select').value);
   if (byId('metric-select').value === 'FILTERS') {
     assertDedicatedView(selectedView?.viewName);
-    const dimensions = FILTER_DIMENSIONS.map(dimension => {
+    const dimensions = FILTER_DIMENSIONS.filter(dimension => dimension.key === byId('filter-dimension-select').value).map(dimension => {
       const field = allCategories.find(item => item.fieldId === byId(`dimension-${dimension.key}`).value);
       if (!field) throw new Error(`请选择${dimension.label}字段`);
       return { ...dimension, fieldId: field.fieldId, fieldType: field.fieldType };
@@ -121,7 +129,7 @@ function getDraftConfig() {
     if (new Set(dimensions.map(item => item.fieldId)).size !== dimensions.length) throw new Error('筛选字段不能重复');
     const quantity = allCategories.find(item => item.fieldName === '数量_数值');
     if (!quantity) throw new Error('需要数量_数值字段来汇总筛选分组');
-    return { dataConditions: [{ tableId: byId('table-select').value, dataRange: { type: 'ALL' }, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: [{ fieldId: quantity.fieldId, rollup: 'SUM' }] }], customConfig: { version: 2, metric: 'FILTERS', filterViewId: selectedView.viewId, filterViewName: selectedView.viewName, filterDimensions: dimensions } };
+    return { dataConditions: [{ tableId: byId('table-select').value, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: [{ fieldId: quantity.fieldId, rollup: 'SUM' }] }], customConfig: { version: 2, metric: 'FILTERS', filterViewId: selectedView.viewId, filterViewName: selectedView.viewName, filterDimensions: dimensions } };
   }
   const fields = Object.fromEntries(fieldKeys.map(key => [key, byId(`${key}-select`).value]));
   const groupFieldId = byId('group-select').value;
@@ -166,6 +174,7 @@ async function configure() {
   selectOptions(byId('table-select'), tables.map(table => ({ value: table.id, label: table.name })), saved?.tableId || preferred?.id);
   const savedFields = Object.fromEntries(fieldKeys.map((key, index) => [key, saved?.series?.[index]?.fieldId]));
   await loadCategories(savedFields);
+  byId('filter-dimension-select').addEventListener('change', syncMode);
   byId('metric-status').textContent = '选好字段后点击预览';
   byId('table-select').addEventListener('change', () => {
     loadCategories().catch(() => { byId('config-status').textContent = '读取字段失败'; });

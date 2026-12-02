@@ -37,5 +37,11 @@ button:disabled { cursor: wait; opacity: .6; }
 .filter-chips button { padding: 6px 10px; border: 0; border-radius: 8px; background: #f5f5f5; font-size: 14px; line-height: 20px; }
 .filter-chips button[aria-pressed="true"] { background: #ffe2c4; color: #202124; }
 .filter-status { margin: 7px 2px 0; font-size: 11px; line-height: 1.4; color: #646a73; }
+.filter-status:empty { display: none; }
+#filter-panel.single-filter { padding: 0; background: #fff; }
+.single-filter .filter-card-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.single-filter .filter-card { border: 0; border-radius: 0; padding: 6px 16px; }
+.single-filter .filter-chips button { padding: 5px 8px; }
+#app.filter-mode .single-filter .filter-card h2 { display: none; }
 #app.filter-mode { background: #ffebcf; }
 @media (max-width: 650px) { .filter-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

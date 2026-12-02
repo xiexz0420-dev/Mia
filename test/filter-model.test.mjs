@@ -8,6 +8,7 @@ test('仅用分组计数提取选项，跳过表头并保留空白类别', () =>
   const dimensions = [dimension, { key: 'category', label: '类别' }];
   assert.deepEqual(readFilterOptions([['月份', '类别', '计数'], ['02月', '示例A', 3], ['01月', '示例A', 1], ['02月', null, 2]], dimensions), { month: ['01月', '02月'], category: ['', '示例A'] });
   assert.deepEqual(readFilterOptions([], dimensions), { month: [], category: [] });
+  assert.deepEqual(readFilterOptions([['月份', '数量'], ['01月', 0], ['02月', 5]], [dimension]), { month: ['01月', '02月'] });
 });
 
 test('更新一项筛选时只替换同字段条件，不更改其他条件', () => {

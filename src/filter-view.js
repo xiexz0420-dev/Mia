@@ -7,6 +7,7 @@ export async function createFilterView(config, root) {
   const table = await base.getTableById(config.dataConditions[0].tableId);
   const view = await table.getViewById(settings.filterViewId);
   const dimensions = settings.filterDimensions;
+  root.classList.toggle('single-filter', dimensions.length === 1);
   let info = await view.getFilterInfo();
   let values = {};
   let busy = false;
@@ -73,7 +74,7 @@ export async function createFilterView(config, root) {
         await view.applySetting();
       }
       info = await view.getFilterInfo();
-      status.textContent = '筛选已更新 · 同一看板共享此筛选';
+      status.textContent = '';
     } catch {
       status.textContent = '未能更新专用视图筛选，请检查飞书权限';
     } finally {

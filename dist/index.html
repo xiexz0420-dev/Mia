@@ -6,9 +6,9 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'" />
     <meta name="referrer" content="no-referrer" />
     <title>NN 成本计算</title>
-    <script type="module" crossorigin src="./assets/index-BOtKjAjp.js"></script>
+    <script type="module" crossorigin src="./assets/index-DXN869GB.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/feishu-sdk-D5iVz8XS.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BZyHrW9m.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-bf5iJiV7.css">
   </head>
   <body>
     <main id="app">
@@ -26,6 +26,7 @@
           <label>数据表<select id="table-select" required></select></label>
           <label>筛选视图<select id="view-select"><option value="">全部数据</option></select></label>
           <button type="button" id="create-view-button" hidden>创建专用筛选视图</button>
+          <label id="filter-dimension-setting" hidden>筛选卡片<select id="filter-dimension-select"><option value="month">归属月份</option><option value="platform">平台</option><option value="cooperation">合作方式</option><option value="content">内容类型</option><option value="audience">人群tag</option><option value="product">合作产品</option></select></label>
           <div id="dimension-fields" hidden></div>
           <div id="cost-fields">
           <label>月份字段<select id="group-select" required></select></label>
