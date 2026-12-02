@@ -72,6 +72,7 @@ function syncMode() {
   byId('create-view-button').hidden = !filters;
   for (const select of byId('cost-fields').querySelectorAll('select')) select.disabled = filters;
   for (const select of byId('dimension-fields').querySelectorAll('select')) select.disabled = !filters;
+  if (filters && !byId('view-select').value) byId('view-select').value = availableViews.find(view => view.viewName.startsWith('看板筛选专用'))?.viewId || '';
 }
 
 async function loadViews(preferred) {
@@ -118,7 +119,9 @@ function getDraftConfig() {
       return { ...dimension, fieldId: field.fieldId, fieldType: field.fieldType };
     });
     if (new Set(dimensions.map(item => item.fieldId)).size !== dimensions.length) throw new Error('筛选字段不能重复');
-    return { dataConditions: [{ tableId: byId('table-select').value, dataRange: { type: 'ALL' }, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: 'COUNTA' }], customConfig: { version: 2, metric: 'FILTERS', filterViewId: selectedView.viewId, filterViewName: selectedView.viewName, filterDimensions: dimensions } };
+    const quantity = allCategories.find(item => item.fieldName === '数量_数值');
+    if (!quantity) throw new Error('需要数量_数值字段来汇总筛选分组');
+    return { dataConditions: [{ tableId: byId('table-select').value, dataRange: { type: 'ALL' }, groups: dimensions.map(item => ({ fieldId: item.fieldId, mode: 'integrated' })), series: [{ fieldId: quantity.fieldId, rollup: 'SUM' }] }], customConfig: { version: 2, metric: 'FILTERS', filterViewId: selectedView.viewId, filterViewName: selectedView.viewName, filterDimensions: dimensions } };
   }
   const fields = Object.fromEntries(fieldKeys.map(key => [key, byId(`${key}-select`).value]));
   const groupFieldId = byId('group-select').value;
