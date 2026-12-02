@@ -20,3 +20,6 @@ button:disabled { cursor: wait; opacity: .6; }
 #config-status { font-size: .875rem; line-height: 1.6; color: #646a73; }
 .demo-bar { width: 45%; height: 8px; background: #ff8355; border-radius: 4px; margin-top: 24px; }
 @media (max-width: 650px) { #app.config-mode { flex-direction: column; } #settings { flex-basis: auto; border-left: 0; border-top: 1px solid #e5e6eb; } .metric { min-height: 170px; } }
+.host-view .metric { min-height: 0; padding: 12px 20px 20px; }
+.host-view h1 { display: none; }
+.host-view .amount { font-size: 36px; line-height: 1.15; }

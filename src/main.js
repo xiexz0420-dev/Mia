@@ -38,8 +38,6 @@ function renderData(data) {
   try { renderTotals(readAggregateTotals(data, { sumGroups: true })); }
   catch (error) {
     showError(error instanceof Error ? error.message : '无法读取汇总结果');
-    // Configuration-only diagnostics contain types and dimensions, never values.
-    if (configuring) byId('config-status').textContent = JSON.stringify(Array.isArray(data) ? data.map(row => Array.isArray(row) ? row.map(cell => cell && typeof cell === 'object' ? Object.fromEntries(Object.entries(cell).map(([key, value]) => [key, Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value])) : typeof cell) : typeof row) : typeof data);
   }
 }
 
@@ -82,7 +80,7 @@ function getDraftConfig() {
   if (!groupFieldId) throw new Error('请选择月份字段');
   const condition = createDataCondition(byId('table-select').value, fields, groupFieldId);
   // Keep a previously saved explicit view/filter, while allowing the host to apply
-  // the dashboard's global filters and slicers before calculating these four sums.
+  // the dashboard's global filters before calculating these four sums.
   const previous = currentConfig?.dataConditions?.[0];
   if (previous?.tableId === condition.tableId && previous.dataRange) condition.dataRange = previous.dataRange;
   return { dataConditions: [condition], customConfig: { version: 1, metric: byId('metric-select').value } };
@@ -143,6 +141,8 @@ async function start() {
   }
   if (dashboard.state !== DashboardState.Create) applyConfig(await dashboard.getConfig());
   if (configuring) { await configure(); return; }
+  // Feishu already shows the configured card title above its iframe.
+  byId('app').classList.add('host-view');
   const binding = attachViewData(dashboard, {
     onConfig: applyConfig,
     onData: renderData,
