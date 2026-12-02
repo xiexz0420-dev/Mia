@@ -39,7 +39,7 @@ const isTotalCell = cell => {
 // Accept one no-group result for exactly four configured SUM series. Hosts may
 // return series across columns or rows, with a single data-condition wrapper.
 // Grouped/multiple aggregate records are rejected rather than averaged.
-export function readAggregateTotals(data) {
+export function readAggregateTotals(data, { sumGroups = false } = {}) {
   if (Array.isArray(data) && data.length === 1 && Array.isArray(data[0]) && data[0].length > 0 && data[0].every(Array.isArray)) data = data[0];
   if (!Array.isArray(data) || !data.every(Array.isArray)) throw new Error('飞书汇总结果格式不符');
   const candidates = [];
@@ -48,10 +48,14 @@ export function readAggregateTotals(data) {
     const rawValues = row.map(cell => cell && typeof cell === 'object' && 'value' in cell ? cell.value : cell);
     const numericOrEmpty = values => values.every(value => value == null || value === '' || typeof value === 'number');
     if (cells.length === 4 && (cells.some(v => v !== null) || numericOrEmpty(rawValues))) candidates.push(cells);
-    else if (cells.length === 5 && cells[0] === null && (cells.slice(1).some(v => v !== null) || numericOrEmpty(rawValues.slice(1)))) candidates.push(cells.slice(1));
+    else if (cells.length === 5 && (cells.slice(1).some(v => v !== null) || numericOrEmpty(rawValues.slice(1)))) candidates.push(cells.slice(1));
   }
   let values;
   if (candidates.length === 1) values = candidates[0];
+  else if (candidates.length > 1 && sumGroups) values = [0, 1, 2, 3].map(index => {
+    const numbers = candidates.map(row => row[index]).filter(value => value !== null);
+    return numbers.length ? numbers.reduce((sum, value) => sum + value, 0) : null;
+  });
   else if (candidates.length === 0) {
     const seriesRows = data.filter(row => row.length === 2 && typeof rawValue(row[0]) === 'string' && rawValue(row[0]).trim() !== '' && cellValue(row[0]) === null && !(row[0] && typeof row[0] === 'object' && row[0].groupKey != null) && isTotalCell(row[1]));
     if (seriesRows.length === 4 && data.filter(row => !seriesRows.includes(row)).every(row => row.every(cell => cellValue(cell) === null))) values = seriesRows.map(row => cellValue(row[1]));
@@ -62,11 +66,11 @@ export function readAggregateTotals(data) {
   return { spend, exposure, reading, engagement };
 }
 
-export function createDataCondition(tableId, fields) {
+export function createDataCondition(tableId, fields, groupFieldId) {
   if (!tableId || Object.values(fields).some(v => !v)) throw new Error('请选择数据表和四个数值字段');
   return {
     tableId,
-    groups: [],
+    groups: groupFieldId ? [{ fieldId: groupFieldId, mode: 'integrated' }] : [],
     series: ['spend', 'exposure', 'reading', 'engagement'].map(key => ({ fieldId: fields[key], rollup: 'SUM' })),
   };
 }

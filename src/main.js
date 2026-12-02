@@ -35,7 +35,7 @@ function renderTotals(totals) {
 }
 
 function renderData(data) {
-  try { renderTotals(readAggregateTotals(data)); }
+  try { renderTotals(readAggregateTotals(data, { sumGroups: true })); }
   catch (error) {
     showError(error instanceof Error ? error.message : '无法读取汇总结果');
     // Configuration-only diagnostics contain types and dimensions, never values.
@@ -65,6 +65,8 @@ function applyConfig(config) {
 async function loadCategories(savedFields = {}) {
   const tableId = byId('table-select').value;
   const allCategories = await dashboard.getCategories(tableId);
+  const preferredGroup = ['归属月份', '月份', '归属月份_筛选', '月份_筛选'].map(name => allCategories.find(item => item.fieldName === name)).find(Boolean) || allCategories.find(item => item.fieldName.includes('月份'));
+  selectOptions(byId('group-select'), [{ value: '', label: '请选择月份字段' }, ...allCategories.map(item => ({ value: item.fieldId, label: item.fieldName }))], currentConfig?.dataConditions?.[0]?.groups?.[0]?.fieldId || preferredGroup?.fieldId);
   const numericTypes = new Set([FieldType.Number, FieldType.Currency, FieldType.Formula, FieldType.Lookup]);
   const categories = allCategories.filter(item => numericTypes.has(item.fieldType));
   const options = [{ value: '', label: '请选择数值字段' }, ...categories.map(item => ({ value: item.fieldId, label: item.fieldName }))];
@@ -76,7 +78,9 @@ async function loadCategories(savedFields = {}) {
 
 function getDraftConfig() {
   const fields = Object.fromEntries(fieldKeys.map(key => [key, byId(`${key}-select`).value]));
-  const condition = createDataCondition(byId('table-select').value, fields);
+  const groupFieldId = byId('group-select').value;
+  if (!groupFieldId) throw new Error('请选择月份字段');
+  const condition = createDataCondition(byId('table-select').value, fields, groupFieldId);
   // Keep a previously saved explicit view/filter, while allowing the host to apply
   // the dashboard's global filters and slicers before calculating these four sums.
   const previous = currentConfig?.dataConditions?.[0];

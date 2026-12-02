@@ -53,6 +53,14 @@ test('系列布局不把四个分类组误当作四个指标', () => {
   assert.throws(() => readAggregateTotals(groups), /唯一/);
 });
 
+test('按月份分组时先合并各项SUM，再计算跨月加权成本', () => {
+  const data = [['月份', '花费', '曝光', '阅读', '互动'], ['一月', 100, 1000, 10, 5], ['二月', 900, 9000, 900, 300]];
+  const totals = readAggregateTotals(data, { sumGroups: true });
+  assert.deepEqual(totals, { spend: 1000, exposure: 10000, reading: 910, engagement: 305 });
+  assert.equal(formatCost(calculateCost('CPC', totals)), '1.10');
+  assert.deepEqual(createDataCondition('table', { spend: 'a', exposure: 'b', reading: 'c', engagement: 'd' }, 'month').groups, [{ fieldId: 'month', mode: 'integrated' }]);
+});
+
 test('没有匹配记录时，不把空值伪装成0成本', () => {
   const totals = readAggregateTotals([[{ value: null }, { value: null }, { value: null }, { value: null }]]);
   assert.equal(calculateCost('CPM', totals), null);
