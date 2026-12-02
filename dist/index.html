@@ -6,9 +6,9 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'" />
     <meta name="referrer" content="no-referrer" />
     <title>NN 成本计算</title>
-    <script type="module" crossorigin src="./assets/index-6EP5Vnun.js"></script>
+    <script type="module" crossorigin src="./assets/index-E1MsG9I8.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/feishu-sdk-D5iVz8XS.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CDXdEXhN.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BZyHrW9m.css">
   </head>
   <body>
     <main id="app">
@@ -17,17 +17,23 @@
         <div class="amount"><span id="metric-value">—</span></div>
         <p id="metric-status" role="status">正在连接飞书仪表盘…</p>
       </section>
+      <section id="filter-panel" hidden aria-label="看板筛选"></section>
       <aside id="settings" hidden>
         <h2>成本指标设置</h2>
         <p class="description">由飞书按仪表盘筛选汇总，再计算成本。</p>
         <form id="config-form">
-          <label>显示指标<select id="metric-select"><option value="CPM">CPM</option><option value="CPC">CPC</option><option value="CPE">CPE</option></select></label>
+          <label>显示内容<select id="metric-select"><option value="CPM">CPM</option><option value="CPC">CPC</option><option value="CPE">CPE</option><option value="FILTERS">卡片筛选</option></select></label>
           <label>数据表<select id="table-select" required></select></label>
+          <label>筛选视图<select id="view-select"><option value="">全部数据</option></select></label>
+          <button type="button" id="create-view-button" hidden>创建专用筛选视图</button>
+          <div id="dimension-fields" hidden></div>
+          <div id="cost-fields">
           <label>月份字段<select id="group-select" required></select></label>
           <label>花费字段<select id="spend-select" required></select></label>
           <label>曝光字段<select id="exposure-select" required></select></label>
           <label>阅读字段<select id="reading-select" required></select></label>
           <label>互动字段<select id="engagement-select" required></select></label>
+          </div>
           <div class="actions"><button type="button" id="preview-button">预览</button><button type="submit" class="primary" id="save-button">保存</button></div>
           <p id="config-status" role="status"></p>
         </form>
