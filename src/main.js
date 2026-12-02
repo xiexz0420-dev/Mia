@@ -36,7 +36,11 @@ function renderTotals(totals) {
 
 function renderData(data) {
   try { renderTotals(readAggregateTotals(data)); }
-  catch (error) { showError(error instanceof Error ? error.message : '无法读取汇总结果'); }
+  catch (error) {
+    showError(error instanceof Error ? error.message : '无法读取汇总结果');
+    // Configuration-only diagnostics contain types and dimensions, never values.
+    if (configuring) byId('config-status').textContent = JSON.stringify(Array.isArray(data) ? data.map(row => Array.isArray(row) ? row.map(cell => cell && typeof cell === 'object' ? Object.fromEntries(Object.entries(cell).map(([key, value]) => [key, Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value])) : typeof cell) : typeof row) : typeof data);
+  }
 }
 
 function selectOptions(select, items, chosen) {
