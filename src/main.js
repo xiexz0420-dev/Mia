@@ -3,6 +3,7 @@ import { METRICS, calculateCost, formatCost, readAggregateTotals, createDataCond
 import { attachViewData } from './view-controller.js';
 import { FILTER_DIMENSIONS, assertDedicatedView } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
+import { attachSharedScope, withLiveViewFilter } from './shared-scope.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -20,6 +21,7 @@ let generation = 0;
 let allCategories = [];
 let availableViews = [];
 let filterUI = null;
+let sharedScope = null;
 const configuring = dashboard.state === DashboardState.Create || dashboard.state === DashboardState.Config;
 const cleanup = [];
 
@@ -67,6 +69,8 @@ function applyConfig(config) {
 }
 
 async function applyDisplayConfig(config) {
+  sharedScope?.dispose();
+  sharedScope = null;
   applyConfig(config);
   filterUI?.dispose();
   filterUI = null;
@@ -75,6 +79,22 @@ async function applyDisplayConfig(config) {
   document.querySelector('.metric').hidden = filters;
   byId('filter-panel').hidden = !filters;
   if (filters) filterUI = await createFilterView(config, byId('filter-panel'));
+  else {
+    const condition = config.dataConditions?.[0];
+    const range = condition?.dataRange;
+    if (range?.type === 'VIEW' && range.viewName?.startsWith('看板筛选专用')) {
+      const table = await base.getTableById(condition.tableId);
+      const view = await table.getViewById(range.viewId);
+      sharedScope = attachSharedScope({
+        getFilter: () => view.getFilterInfo(),
+        getAggregate: info => dashboard.getPreviewData(withLiveViewFilter(config.dataConditions, info)),
+      }, {
+        onData: renderData,
+        onError: () => showError('无法更新当前筛选的成本，请稍后重试'),
+      });
+      await sharedScope.refresh(true);
+    }
+  }
 }
 
 function syncMode() {
@@ -244,9 +264,10 @@ async function start() {
   if (configuring) { await configure(); return; }
   await applyDisplayConfig(currentConfig);
   cleanup.push(() => filterUI?.dispose());
+  cleanup.push(() => sharedScope?.dispose());
   const binding = attachViewData(dashboard, {
     onConfig: applyDisplayConfig,
-    onData: data => metric === 'FILTERS' ? filterUI.setOptions(data) : renderData(data),
+    onData: data => metric === 'FILTERS' ? filterUI.setOptions(data) : sharedScope ? sharedScope.refresh(true) : renderData(data),
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });
   cleanup.push(binding.dispose);
