@@ -79,7 +79,7 @@ export async function initializeParameters(sourceTableId) {
       if (existing.type !== FieldType.Formula || !owned) throw new Error('同名标记已存在，请检查后重试');
       continue;
     }
-    await source.addField({ name: definition.name, type: FieldType.Formula, property: { formula: definition.formula }, description: { content: PARAMETER_DESCRIPTION } });
+    await source.addField({ name: definition.name, type: FieldType.Formula, property: { formula: definition.formula, dataType: { type: FieldType.Number }, formatter: '0.00' }, description: { content: PARAMETER_DESCRIPTION } });
   }
   return store;
 }

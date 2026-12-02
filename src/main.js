@@ -76,8 +76,31 @@ async function applyDisplayConfig(config) {
   byId('app').classList.toggle('filter-mode', filters);
   document.querySelector('.metric').hidden = filters;
   byId('filter-panel').hidden = !filters;
-  if (filters) filterUI = await createFilterView(config, byId('filter-panel'));
+  if (filters) filterUI = await mountFilterView(config, byId('filter-panel'));
 
+}
+
+async function mountFilterView(config, root) {
+  root.textContent = '正在加载筛选…';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const stage = document.createElement('div');
+    let expired = false;
+    let timer;
+    const pending = createFilterView(config, stage).then(view => {
+      if (expired) view.dispose();
+      return view;
+    });
+    try {
+      const view = await Promise.race([pending, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('selector initialization timeout')), 15000);
+      })]);
+      root.replaceChildren(stage);
+      return view;
+    } catch (error) {
+      expired = true;
+      if (attempt) throw error;
+    } finally { clearTimeout(timer); }
+  }
 }
 
 function syncMode() {
@@ -153,7 +176,9 @@ function getDraftConfig() {
   const match = allCategories.find(field => field.fieldName === MATCH_FIELD);
   if (!match) throw new Error('请先初始化共享筛选参数');
   if (fieldKeys.some(key => !allCategories.some(field => field.fieldId === fields[key] && field.fieldName === MASKED_FIELDS[key].name))) throw new Error('请先初始化完整的共享筛选计算字段');
-  condition.dataRange = { type: 'ALL' };
+  const creatorType = allCategories.find(field => field.fieldName === '类型');
+  if (!creatorType) throw new Error('缺少达人类型字段');
+  condition.dataRange = { type: 'ALL', filterInfo: { conjunction: 'and', conditions: [{ fieldId: creatorType.fieldId, fieldType: creatorType.fieldType, operator: 'is', value: '达人' }] } };
 
   return { dataConditions: [condition], customConfig: { version: 1, metric: byId('metric-select').value } };
 }
@@ -246,7 +271,18 @@ async function start() {
   if (configuring) { await configure(); return; }
   await applyDisplayConfig(currentConfig);
   cleanup.push(() => filterUI?.dispose());
-  const binding = attachViewData(dashboard, {
+  // getData may return the host's old cache after cross-table formulas recalculate.
+  // Re-query the identical saved aggregate condition; never mutate a view or range.
+  const aggregateHost = {
+    getData: () => metric === 'FILTERS' ? dashboard.getData() : dashboard.getPreviewData(currentConfig.dataConditions),
+    onConfigChange: callback => dashboard.onConfigChange(callback),
+    onDataChange: callback => dashboard.onDataChange(event => {
+      if (metric === 'FILTERS') callback(event);
+      // Cost queries are refreshed on the timer. Ignore their own query-result
+      // notifications so preview responses cannot recursively request themselves.
+    }),
+  };
+  const binding = attachViewData(aggregateHost, {
     onConfig: applyDisplayConfig,
     onData: data => {
       if (metric === 'FILTERS') {
