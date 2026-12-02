@@ -38,7 +38,7 @@ const isTotalCell = cell => {
 
 // Accept one no-group result for exactly four configured SUM series. Hosts may
 // return series across columns or rows, with a single data-condition wrapper.
-// Grouped/multiple aggregate records are rejected rather than averaged.
+// Multiple month aggregates require an explicit opt-in to sum each metric first.
 export function readAggregateTotals(data, { sumGroups = false } = {}) {
   if (Array.isArray(data) && data.length === 1 && Array.isArray(data[0]) && data[0].length > 0 && data[0].every(Array.isArray)) data = data[0];
   if (!Array.isArray(data) || !data.every(Array.isArray)) throw new Error('飞书汇总结果格式不符');
@@ -60,6 +60,12 @@ export function readAggregateTotals(data, { sumGroups = false } = {}) {
     const seriesRows = data.filter(row => row.length === 2 && typeof rawValue(row[0]) === 'string' && rawValue(row[0]).trim() !== '' && cellValue(row[0]) === null && !(row[0] && typeof row[0] === 'object' && row[0].groupKey != null) && isTotalCell(row[1]));
     if (seriesRows.length === 4 && data.filter(row => !seriesRows.includes(row)).every(row => row.every(cell => cellValue(cell) === null))) values = seriesRows.map(row => cellValue(row[1]));
     else if (data.length === 4 && data.every(row => row.length === 1 && isTotalCell(row[0]))) values = data.map(row => cellValue(row[0]));
+    // Grouped host queries with no matches can return only a text header, or
+    // empty rows, instead of a numeric aggregate row. Preserve missing values.
+    else if (data.every(row => row.every(cell => {
+      const raw = rawValue(cell);
+      return raw == null || (typeof raw === 'string' && cellValue(cell) === null);
+    })) && data.filter(row => row.some(cell => rawValue(cell) != null && rawValue(cell) !== '')).length <= 1) values = [null, null, null, null];
   }
   if (!values) throw new Error('未收到唯一的合计结果，请检查组件配置');
   const [spend, exposure, reading, engagement] = values;

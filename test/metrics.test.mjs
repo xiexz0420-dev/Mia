@@ -66,6 +66,15 @@ test('没有匹配记录时，不把空值伪装成0成本', () => {
   assert.equal(calculateCost('CPM', totals), null);
 });
 
+test('分组筛选无匹配时兼容只有表头或空矩阵的宿主结果', () => {
+  const empty = { spend: null, exposure: null, reading: null, engagement: null };
+  for (const data of [[], [[]], [[], []], [['月份', '花费', '曝光', '阅读', '互动']], [[{ value: '月份' }, { value: '花费' }, { value: '曝光' }, { value: '阅读' }, { value: '互动' }]]]) {
+    assert.deepEqual(readAggregateTotals(data, { sumGroups: true }), empty);
+    assert.equal(formatCost(calculateCost('CPM', readAggregateTotals(data, { sumGroups: true }))), '—');
+  }
+  assert.throws(() => readAggregateTotals([[{ value: { unexpected: true } }]]), /唯一/);
+});
+
 test('仅请求四个字段的SUM，不请求全量明细', () => {
   const condition = createDataCondition('table', { spend: 'a', exposure: 'b', reading: 'c', engagement: 'd' });
   assert.deepEqual(condition.groups, []);
