@@ -3,7 +3,7 @@ import { METRICS, calculateCost, formatCost, readAggregateTotals, createDataCond
 import { attachViewData } from './view-controller.js';
 import { FILTER_DIMENSIONS, assertDedicatedView } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
-import { attachSharedScope, withLiveViewFilter } from './shared-scope.js';
+import { attachSharedScope } from './shared-scope.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -87,7 +87,7 @@ async function applyDisplayConfig(config) {
       const view = await table.getViewById(range.viewId);
       sharedScope = attachSharedScope({
         getFilter: () => view.getFilterInfo(),
-        getAggregate: info => dashboard.getPreviewData(withLiveViewFilter(config.dataConditions, info)),
+        getAggregate: () => dashboard.getData(),
       }, {
         onData: renderData,
         onError: () => showError('无法更新当前筛选的成本，请稍后重试'),

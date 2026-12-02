@@ -30,12 +30,3 @@ export function attachSharedScope({ getFilter, getAggregate }, { onData, onError
     dispose() { stopped = true; unschedule(timer); },
   };
 }
-
-export function withLiveViewFilter(conditions, filter) {
-  return conditions.map(condition => ({
-    ...condition,
-    // Express the current view conditions explicitly. The host can otherwise
-    // retain a previously captured view range without issuing a data event.
-    dataRange: { type: 'ALL', filterInfo: filter || { conjunction: 'and', conditions: [] } },
-  }));
-}

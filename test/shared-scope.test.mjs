@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attachSharedScope, withLiveViewFilter } from '../src/shared-scope.js';
+import { attachSharedScope } from '../src/shared-scope.js';
 
 test('没有数据事件时，视图筛选改变仍会重新读取汇总；不重复查询相同范围', async () => {
   let tick;
@@ -64,14 +64,4 @@ test('慢汇总期间的定时检查不会并发或导致旧请求永远无法�
   assert.equal(values.length, 1);
   binding.dispose();
   assert.equal(cleared, true);
-});
-
-test('显式使用最新视图条件，并保留原有分组及四项汇总', () => {
-  const original = [{ tableId: 'synthetic-table', dataRange: { type: 'VIEW', viewId: 'synthetic-view' }, groups: [{ fieldId: 'synthetic-month' }], series: [{ fieldId: 'synthetic-cost', rollup: 'SUM' }] }];
-  const filter = { conjunction: 'and', conditions: [] };
-  const next = withLiveViewFilter(original, filter);
-  assert.deepEqual(next[0].dataRange, { type: 'ALL', filterInfo: filter });
-  assert.equal(next[0].series, original[0].series);
-  assert.equal(next[0].groups, original[0].groups);
-  assert.equal(original[0].dataRange.type, 'VIEW');
 });
