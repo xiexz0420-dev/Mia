@@ -37,8 +37,6 @@ function renderTotals(totals) {
   byId('metric-value').textContent = formatCost(result);
   byId('metric-status').textContent = result === null ? '暂无可计算数据' : '';
   document.querySelector('.metric').setAttribute('aria-busy', 'false');
-  // Signal render completion only. Never send data or records back as a payload.
-  if (window.parent !== window) dashboard.setRendered().catch(() => {});
 }
 
 function renderData(data) {
@@ -287,7 +285,6 @@ async function start() {
     onData: data => {
       if (metric === 'FILTERS') {
         filterUI.setOptions(data);
-        dashboard.setRendered().catch(() => {});
       } else renderData(data);
     },
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
