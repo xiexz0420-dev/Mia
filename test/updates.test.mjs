@@ -49,3 +49,46 @@ test('较早请求迟到时，不覆盖更新后的筛选结果', async () => {
   assert.deepEqual(values, [newer]);
   binding.dispose();
 });
+
+test('异步重建筛选卡后才接收数据，期间的数据通知不会交给旧控件', async () => {
+  const host = fakeHost([[200, 10000, 400, 100]]);
+  let finishSetup;
+  const values = [];
+  const binding = attachViewData(host, {
+    onConfig: () => new Promise(resolve => { finishSetup = resolve; }),
+    onData: data => values.push(data), onError: () => assert.fail('配置不应失败'),
+  });
+  host.changeConfig({ metric: 'FILTERS' });
+  await Promise.resolve();
+  const latest = [['Example', 5]];
+  host.changeData(latest);
+  assert.deepEqual(values, []);
+  finishSetup();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(values, [latest]);
+  binding.dispose();
+});
+
+test('连续更改配置时，较慢的旧配置不能覆盖最后的控件与数据', async () => {
+  const host = fakeHost([[200, 10000, 400, 100]]);
+  let finishFirst;
+  const configured = [];
+  const values = [];
+  const binding = attachViewData(host, {
+    async onConfig(config) {
+      if (config === 'first') await new Promise(resolve => { finishFirst = resolve; });
+      configured.push(config);
+    },
+    onData: data => values.push(data), onError: () => assert.fail('配置不应失败'),
+  });
+  host.changeConfig('first');
+  await Promise.resolve();
+  host.changeConfig('second');
+  host.changeConfig('last');
+  host.changeData([['New example', 9]]);
+  finishFirst();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(configured, ['first', 'last']);
+  assert.deepEqual(values, [[['New example', 9]]]);
+  binding.dispose();
+});

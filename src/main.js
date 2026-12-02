@@ -66,6 +66,17 @@ function applyConfig(config) {
   byId('metric-title').textContent = metric === 'FILTERS' ? '卡片筛选' : METRICS[metric].title;
 }
 
+async function applyDisplayConfig(config) {
+  applyConfig(config);
+  filterUI?.dispose();
+  filterUI = null;
+  const filters = metric === 'FILTERS';
+  byId('app').classList.toggle('filter-mode', filters);
+  document.querySelector('.metric').hidden = filters;
+  byId('filter-panel').hidden = !filters;
+  if (filters) filterUI = await createFilterView(config, byId('filter-panel'));
+}
+
 function syncMode() {
   const filters = byId('metric-select').value === 'FILTERS';
   byId('cost-fields').hidden = filters;
@@ -231,15 +242,10 @@ async function start() {
   }
   if (dashboard.state !== DashboardState.Create) applyConfig(await dashboard.getConfig());
   if (configuring) { await configure(); return; }
-  if (metric === 'FILTERS') {
-    byId('app').classList.add('filter-mode');
-    document.querySelector('.metric').hidden = true;
-    byId('filter-panel').hidden = false;
-    filterUI = await createFilterView(currentConfig, byId('filter-panel'));
-    cleanup.push(() => filterUI.dispose());
-  }
+  await applyDisplayConfig(currentConfig);
+  cleanup.push(() => filterUI?.dispose());
   const binding = attachViewData(dashboard, {
-    onConfig: applyConfig,
+    onConfig: applyDisplayConfig,
     onData: data => metric === 'FILTERS' ? filterUI.setOptions(data) : renderData(data),
     onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
   });

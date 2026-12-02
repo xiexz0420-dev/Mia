@@ -2,6 +2,9 @@
 export function attachViewData(host, { onConfig, onData, onError }) {
   let version = 0;
   let stopped = false;
+  let configVersion = 0;
+  let configuring = false;
+  let configQueue = Promise.resolve();
 
   async function refresh() {
     const requested = ++version;
@@ -15,17 +18,33 @@ export function attachViewData(host, { onConfig, onData, onError }) {
 
   const offData = host.onDataChange(event => {
     ++version;
-    if (!stopped) onData(event.data);
+    if (!stopped && !configuring) onData(event.data);
   });
   const offConfig = host.onConfigChange(event => {
     if (stopped) return;
-    onConfig(event.data);
-    refresh();
+    const requested = ++configVersion;
+    ++version;
+    configuring = true;
+    // Metadata-backed controls must finish rebuilding before their data arrives.
+    // Serialize setup so a slower old configuration cannot replace a newer UI.
+    configQueue = configQueue.then(async () => {
+      if (stopped || requested !== configVersion) return;
+      await onConfig(event.data);
+      if (stopped || requested !== configVersion) return;
+      configuring = false;
+      await refresh();
+    }).catch(() => {
+      if (!stopped && requested === configVersion) {
+        configuring = false;
+        onError();
+      }
+    });
   });
 
   function dispose() {
     stopped = true;
     ++version;
+    ++configVersion;
     offData();
     offConfig();
   }
