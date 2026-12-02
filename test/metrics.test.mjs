@@ -39,6 +39,20 @@ test('意外多行报错，不把分组比率相加或求平均', () => {
   assert.throws(() => readAggregateTotals([[1, 2, 3, 4], [5, 6, 7, 8]]), /唯一/);
 });
 
+test('兼容按系列逐行返回的四个合计和单条件包装', () => {
+  const totals = { spend: 200, exposure: 10000, reading: 400, engagement: 100 };
+  const series = ['花费', '曝光', '阅读', '互动'].map((label, i) => [{ value: label, groupKey: null }, { value: Object.values(totals)[i], groupKey: null }]);
+  assert.deepEqual(readAggregateTotals(series), totals);
+  assert.deepEqual(readAggregateTotals([[{ value: '' }, { value: '合计' }], ...series]), totals);
+  assert.deepEqual(readAggregateTotals([series]), totals);
+  assert.deepEqual(readAggregateTotals(Object.values(totals).map(value => [{ value }])) , totals);
+});
+
+test('系列布局不把四个分类组误当作四个指标', () => {
+  const groups = ['a', 'b', 'c', 'd'].map(label => [{ value: label, groupKey: label }, { value: 100 }]);
+  assert.throws(() => readAggregateTotals(groups), /唯一/);
+});
+
 test('没有匹配记录时，不把空值伪装成0成本', () => {
   const totals = readAggregateTotals([[{ value: null }, { value: null }, { value: null }, { value: null }]]);
   assert.equal(calculateCost('CPM', totals), null);
