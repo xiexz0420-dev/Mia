@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>NN 成本计算</title>
+  </head>
+  <body>
+    <main id="app">
+      <section class="metric" aria-live="polite" aria-busy="true">
+        <h1 id="metric-title">成本计算</h1>
+        <div class="amount"><span id="metric-value">—</span></div>
+        <p id="metric-status" role="status">正在连接飞书仪表盘…</p>
+      </section>
+      <aside id="settings" hidden>
+        <h2>成本指标设置</h2>
+        <p class="description">由飞书按仪表盘筛选汇总，再计算成本。</p>
+        <form id="config-form">
+          <label>显示指标<select id="metric-select"><option value="CPM">CPM</option><option value="CPC">CPC</option><option value="CPE">CPE</option></select></label>
+          <label>数据表<select id="table-select" required></select></label>
+          <label>花费字段<select id="spend-select" required></select></label>
+          <label>曝光字段<select id="exposure-select" required></select></label>
+          <label>阅读字段<select id="reading-select" required></select></label>
+          <label>互动字段<select id="engagement-select" required></select></label>
+          <div class="actions"><button type="button" id="preview-button">预览</button><button type="submit" class="primary" id="save-button">保存</button></div>
+          <p id="config-status" role="status"></p>
+        </form>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateCost, formatCost, readAggregateTotals, createDataCondition } from '../src/metrics.js';
+
+test('以合成数据验证三个指标的公式和单位', () => {
+  const totals = { spend: 200, exposure: 10000, reading: 400, engagement: 100 };
+  assert.equal(formatCost(calculateCost('CPM', totals)), '20.00');
+  assert.equal(formatCost(calculateCost('CPC', totals)), '0.50');
+  assert.equal(formatCost(calculateCost('CPE', totals)), '2.00');
+});
+
+test('按合计数相除，避免各记录成本的简单平均', () => {
+  const totals = { spend: 100 + 900, exposure: 1000 + 9000, reading: 10 + 900, engagement: 5 + 300 };
+  assert.equal(formatCost(calculateCost('CPC', totals)), '1.10');
+  assert.notEqual(calculateCost('CPC', totals), ((100 / 10) + (900 / 900)) / 2);
+});
+
+test('0花费有效，0或缺失分母显示空值', () => {
+  assert.equal(calculateCost('CPE', { spend: 0, engagement: 25 }), 0);
+  for (const denominator of [0, -1, null, NaN, Infinity]) {
+    assert.equal(calculateCost('CPE', { spend: 100, engagement: denominator }), null);
+  }
+  assert.equal(formatCost(null), '—');
+});
+
+test('同一筛选组内的0效果花费也计入分子', () => {
+  assert.equal(calculateCost('CPC', { spend: 300 + 100, reading: 10 + 0 }), 40);
+});
+
+test('读取SDK的汇总结果，不依赖达人行或链接', () => {
+  const totals = readAggregateTotals([
+    [{ value: '' }, { value: '花费' }, { value: '曝光' }, { value: '阅读' }, { value: '互动' }],
+    [{ value: '' }, { value: 200 }, { value: 10000 }, { value: 400 }, { value: 100 }],
+  ]);
+  assert.deepEqual(totals, { spend: 200, exposure: 10000, reading: 400, engagement: 100 });
+});
+
+test('意外多行报错，不把分组比率相加或求平均', () => {
+  assert.throws(() => readAggregateTotals([[1, 2, 3, 4], [5, 6, 7, 8]]), /唯一/);
+});
+
+test('没有匹配记录时，不把空值伪装成0成本', () => {
+  const totals = readAggregateTotals([[{ value: null }, { value: null }, { value: null }, { value: null }]]);
+  assert.equal(calculateCost('CPM', totals), null);
+});
+
+test('仅请求四个字段的SUM，不请求全量明细', () => {
+  const condition = createDataCondition('table', { spend: 'a', exposure: 'b', reading: 'c', engagement: 'd' });
+  assert.deepEqual(condition.groups, []);
+  assert.deepEqual(condition.series, ['a', 'b', 'c', 'd'].map(fieldId => ({ fieldId, rollup: 'SUM' })));
+});

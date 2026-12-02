@@ -1,0 +1,18 @@
+{
+  "name": "nn-auditable-cost-metrics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "output": "dist",
+  "scripts": {
+    "dev": "vite preview --host 0.0.0.0",
+    "build": "vite build",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@lark-base-open/js-sdk": "1.0.2"
+  },
+  "devDependencies": {
+    "vite": "6.4.1"
+  }
+}
