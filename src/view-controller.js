@@ -17,7 +17,11 @@ export function attachViewData(host, { onConfig, onData, onError }, { requestTim
 
   async function refresh(afterConfig = false) {
     if (stopped) return;
-    if (pending) { refreshAfterCurrent ||= afterConfig; return; }
+    if (pending) {
+      refreshAfterCurrent ||= afterConfig;
+      if (afterConfig) ++version;
+      return;
+    }
     pending = true;
     const requested = ++version;
     try {

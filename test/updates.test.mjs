@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { attachViewData } from '../src/view-controller.js';
 import { calculateCost, readAggregateTotals } from '../src/metrics.js';
 
+test('a selector notification during a pending query immediately queues the latest refresh', async () => {
+  const host = fakeHost([]);
+  let finishOld;
+  let calls = 0;
+  host.getData = () => ++calls === 1 ? new Promise(resolve => { finishOld = resolve; }) : Promise.resolve([['latest']]);
+  const seen = [];
+  const binding = attachViewData(host, { onConfig() {}, onData: data => seen.push(data), onError: () => assert.fail('query should succeed') });
+  const initial = binding.refresh();
+  await binding.refresh(true);
+  finishOld([['outdated']]);
+  await initial;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 2);
+  assert.deepEqual(seen, [[['latest']]]);
+  binding.dispose();
+});
+
 function fakeHost(initial) {
   let data = initial;
   let dataCallback;

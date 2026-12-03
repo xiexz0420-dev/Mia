@@ -30,3 +30,11 @@ test('changing a selector while the request is pending discards the older scope 
   assert.equal(queried.length, 2);
   assert.equal(queried[1].dataRange.filterInfo.conditions.at(-1).value, '示例B');
 });
+
+test('bulk parameter reads use two control-row RPCs per verified aggregate, not twelve cell RPCs', async () => {
+  let reads = 0;
+  const store = { readAll: async () => { ++reads; return { ...selections }; }, read: () => assert.fail('individual reads must not run') };
+  const result = await readCurrentAggregate({ store, categories, saved, query: async () => [['current']] });
+  assert.deepEqual(result, [['current']]);
+  assert.equal(reads, 2);
+});

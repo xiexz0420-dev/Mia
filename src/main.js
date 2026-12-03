@@ -315,10 +315,10 @@ async function start() {
   if (metric !== 'FILTERS') {
     let stopped = false;
     const subscriptions = [];
-    const requestRefresh = () => { if (!stopped && document.visibilityState === 'visible') binding.refresh(); };
+    const requestRefresh = () => { if (!stopped && document.visibilityState === 'visible') binding.refresh(true); };
     // Bounded polling cannot be postponed forever by a stream of formula events.
     // It reads only selector state and four aggregates, never campaign records.
-    const poll = setInterval(requestRefresh, 5000);
+    const poll = setInterval(() => { if (!stopped && document.visibilityState === 'visible') binding.refresh(); }, 5000);
     document.addEventListener('visibilitychange', requestRefresh);
     cleanup.push(() => { stopped = true; clearInterval(poll); document.removeEventListener('visibilitychange', requestRefresh); for (const off of subscriptions) off(); });
     costContext().then(({ store }) => { if (!stopped) subscriptions.push(store.listen(requestRefresh)); }).catch(() => {});

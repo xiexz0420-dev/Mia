@@ -47,13 +47,26 @@ export async function getParameterStore({ create = false } = {}) {
       if (!fieldIds[key]) throw new Error('未知筛选参数');
       return decodeParameter(await table.getCellString(fieldIds[key], recordId));
     },
+    async readAll() {
+      // One RPC reads only this dedicated control row, never source records.
+      const { fields: cells } = await table.getRecordById(recordId);
+      return Object.fromEntries(Object.entries(fieldIds).map(([key, id]) => {
+        const cell = cells[id];
+        const value = Array.isArray(cell) ? cell.map(part => part.text || '').join('') : typeof cell === 'string' ? cell : '';
+        return [key, decodeParameter(value)];
+      }));
+    },
     async write(key, value) {
       if (!fieldIds[key]) throw new Error('未知筛选参数');
       // The only data write in this app: one cell in the named control row.
       const result = await table.setCellValue(fieldIds[key], recordId, textCell(encodeParameter(value)));
       if (!result) throw new Error('飞书未能保存筛选参数');
     },
-    listen(callback) { return table.onRecordModify(event => { if (event.data?.recordId === recordId) callback(); }); },
+    listen(callback) { return table.onRecordModify(event => {
+      if (event.data?.recordId !== recordId) return;
+      const changed = event.data.fieldIds;
+      callback(changed?.length ? Object.keys(fieldIds).filter(key => changed.includes(fieldIds[key])) : undefined);
+    }); },
   };
 }
 

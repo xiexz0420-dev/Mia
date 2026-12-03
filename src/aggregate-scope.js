@@ -28,6 +28,7 @@ export function createSelectedAggregateCondition(saved, categories, selections) 
 }
 
 export async function readSelections(store) {
+  if (store.readAll) return store.readAll();
   return Object.fromEntries(await Promise.all(FILTER_DIMENSIONS.map(async dimension => [dimension.key, await store.read(dimension.key)])));
 }
 

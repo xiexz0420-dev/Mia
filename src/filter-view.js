@@ -60,14 +60,16 @@ export async function createFilterView(config, root) {
 
   async function change(dimension, value) {
     if (busy || disposed) return;
+    const previous = selections[dimension.key];
+    selections[dimension.key] = value;
     busy = true;
     status.textContent = '正在更新筛选…';
     render();
     try {
       await store.write(dimension.key, value);
-      selections[dimension.key] = await store.read(dimension.key);
       status.textContent = '';
     } catch {
+      selections[dimension.key] = previous;
       status.textContent = '未能保存筛选参数，请检查飞书权限';
     } finally {
       busy = false;
@@ -75,9 +77,13 @@ export async function createFilterView(config, root) {
     }
   }
 
-  const off = store.listen(async () => {
+  const off = store.listen(async changed => {
     try {
-      for (const dimension of dimensions) selections[dimension.key] = await store.read(dimension.key);
+      if (changed && !dimensions.some(dimension => changed.includes(dimension.key))) return;
+      for (const dimension of dimensions) {
+        const value = await store.read(dimension.key);
+        if (!busy) selections[dimension.key] = value;
+      }
       if (!disposed && !busy) render();
     } catch {}
   });
