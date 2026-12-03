@@ -49,5 +49,6 @@ button:disabled { cursor: wait; opacity: .6; }
 #app.filter-mode .single-filter .filter-card h2 { display: none; }
 #app.filter-mode { background: #ffebcf; }
 #app.filter-mode #filter-panel { min-height: 0; overflow: hidden; }
+#app.filter-mode #filter-panel:has(> .single-filter) { border-radius: 0 0 16px 16px; }
 #app.filter-mode .single-filter .filter-chips { max-height: calc(100dvh - 12px); }
 @media (max-width: 650px) { .filter-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
