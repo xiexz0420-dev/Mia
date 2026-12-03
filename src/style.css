@@ -47,8 +47,20 @@ button:disabled { cursor: wait; opacity: .6; }
 .single-filter .filter-card { border: 0; border-radius: 0; padding: 6px 16px; }
 .single-filter .filter-chips button { padding: 5px 8px; }
 #app.filter-mode .single-filter .filter-card h2 { display: none; }
-#app.filter-mode { background: #ffebcf; }
+#app.filter-mode { background: #fff; }
 #app.filter-mode #filter-panel { min-height: 0; overflow: hidden; }
-#app.filter-mode #filter-panel:has(> .single-filter) { border-radius: 0 0 16px 16px; }
+#app.filter-mode #filter-panel:has(> .single-filter) { border: 1px solid #d6d9dd; border-top: 0; border-radius: 0 0 6px 6px; }
 #app.filter-mode .single-filter .filter-chips { max-height: calc(100dvh - 12px); }
 @media (max-width: 650px) { .filter-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Match the dashboard's Marine blue theme without changing selector behavior. */
+#app.filter-mode .single-filter .filter-card { padding: 10px 14px; }
+#app.filter-mode .filter-chips { gap: 6px; scrollbar-width: thin; scrollbar-color: #c5ccd5 transparent; }
+#app.filter-mode .single-filter .filter-chips button { padding: 5px 9px; font-size: 13px; line-height: 20px; border: 1px solid transparent; border-radius: 6px; background: #f4f6f8; color: #485568; }
+#app.filter-mode .filter-chips button[aria-pressed="true"] { background: #eaf2ff; color: #245baf; border-color: #c7dafa; font-weight: 600; }
+#app.filter-mode .filter-chips button:hover { background: #edf2f8; }
+#app.filter-mode .filter-chips button:focus-visible,
+#app.filter-mode select:focus-visible { outline: 2px solid #3370ff; outline-offset: 2px; }
+#app.filter-mode select { border-color: #d8dee7; border-radius: 6px; font-size: 13px; padding: 7px 10px; }
+#app:not(.config-mode):not(.preview-mode) .metric { padding: 12px 16px; border: 1px solid #d6d9dd; border-top: 0; border-radius: 0 0 6px 6px; }
+#app:not(.config-mode):not(.preview-mode) .amount { font-size: clamp(22px, min(11vw, 40vh), 36px); letter-spacing: -.5px; }
