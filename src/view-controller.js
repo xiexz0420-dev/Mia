@@ -31,8 +31,8 @@ export function attachViewData(host, { onConfig, onData, onError }, { requestTim
         catch (error) { if (stopped || requested !== version) return; if (attempt) throw error; }
       }
       if (!stopped && requested === version) onData(data);
-    } catch {
-      if (!stopped && requested === version) onError();
+    } catch (error) {
+      if (!stopped && requested === version) onError(error);
     } finally {
       pending = false;
       if (refreshAfterCurrent && !stopped) { refreshAfterCurrent = false; refresh(); }
@@ -56,10 +56,10 @@ export function attachViewData(host, { onConfig, onData, onError }, { requestTim
       if (stopped || requested !== configVersion) return;
       configuring = false;
       await refresh(true);
-    }).catch(() => {
+    }).catch(error => {
       if (!stopped && requested === configVersion) {
         configuring = false;
-        onError();
+        onError(error);
       }
     });
   });

@@ -6,6 +6,7 @@ import { createFilterView } from './filter-view.js';
 import { initializeParameters, getParameterStore } from './parameters.js';
 import { MATCH_FIELD, MASKED_FIELDS } from './parameter-model.js';
 import { readCurrentAggregate } from './aggregate-scope.js';
+import { createAggregateCache, aggregateErrorMessage } from './aggregate-cache.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -273,17 +274,30 @@ async function start() {
   let costContextPromise;
   let costContextTable;
   let displayedSelection;
+  let successfulSelection;
+  let successfulValue;
   const costContext = async () => {
     const tableId = currentConfig.dataConditions[0].tableId;
     if (!costContextPromise || costContextTable !== tableId) {
       costContextTable = tableId;
-      costContextPromise = Promise.all([getParameterStore(), dashboard.getCategories(tableId)]).then(([store, categories]) => ({ store, categories })).catch(error => { costContextPromise = null; throw error; });
+      costContextPromise = Promise.all([getParameterStore(), dashboard.getCategories(tableId)]).then(([store, categories]) => {
+        let channel;
+        try { channel = new BroadcastChannel(`nn-aggregate:${tableId}:${store.table.id}:${store.recordId}`); } catch {}
+        const cache = createAggregateCache(conditions => {
+          console.debug('NN aggregate host request');
+          return dashboard.getPreviewData(conditions);
+        }, { locks: navigator.locks, channel });
+        cleanup.push(cache.dispose);
+        return { store, categories, cache };
+      }).catch(error => { costContextPromise = null; throw error; });
     }
     return costContextPromise;
   };
-  const readCost = async () => readCurrentAggregate({
-    ...await costContext(), saved: currentConfig.dataConditions[0],
-    query: conditions => dashboard.getPreviewData(conditions),
+  const readCost = async () => {
+    const context = await costContext();
+    return readCurrentAggregate({
+    ...context, saved: currentConfig.dataConditions[0],
+    query: context.cache.query,
     onSelection: selected => {
       const key = JSON.stringify(selected);
       if (displayedSelection !== key) {
@@ -293,7 +307,8 @@ async function start() {
         document.querySelector('.metric').setAttribute('aria-busy', 'true');
       }
     },
-  });
+    });
+  };
   const aggregateHost = {
     getData: () => metric === 'FILTERS' ? dashboard.getData() : readCost(),
     onConfigChange: callback => dashboard.onConfigChange(callback),
@@ -307,9 +322,19 @@ async function start() {
     onData: data => {
       if (metric === 'FILTERS') {
         filterUI.setOptions(data);
-      } else renderData(data);
+      } else {
+        renderData(data);
+        successfulSelection = displayedSelection;
+        successfulValue = byId('metric-value').textContent;
+      }
     },
-    onError: () => showError('无法读取飞书汇总结果，请检查组件权限和字段配置'),
+    onError: error => {
+      const message = aggregateErrorMessage(error);
+      showError(message);
+      // Reuse a good number only for the exact same selection, never a new one.
+      if (/E_READ|E_TIMEOUT/.test(message) && metric !== 'FILTERS' && displayedSelection === successfulSelection && successfulValue !== undefined) byId('metric-value').textContent = successfulValue;
+      console.warn('NN aggregate read failed', message.match(/E_[A-Z]+/)?.[0]);
+    },
   });
   cleanup.push(binding.dispose);
   if (metric !== 'FILTERS') {
