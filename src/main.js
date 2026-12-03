@@ -5,6 +5,7 @@ import { FILTER_DIMENSIONS } from './filter-model.js';
 import { createFilterView } from './filter-view.js';
 import { initializeParameters, getParameterStore } from './parameters.js';
 import { MATCH_FIELD, MASKED_FIELDS } from './parameter-model.js';
+import { readCurrentAggregate } from './aggregate-scope.js';
 import './style.css';
 
 const byId = id => document.getElementById(id);
@@ -269,15 +270,36 @@ async function start() {
   if (configuring) { await configure(); return; }
   await applyDisplayConfig(currentConfig);
   cleanup.push(() => filterUI?.dispose());
-  // getData may return the host's old cache after cross-table formulas recalculate.
-  // Re-query the identical saved aggregate condition; never mutate a view or range.
+  let costContextPromise;
+  let costContextTable;
+  let displayedSelection;
+  const costContext = async () => {
+    const tableId = currentConfig.dataConditions[0].tableId;
+    if (!costContextPromise || costContextTable !== tableId) {
+      costContextTable = tableId;
+      costContextPromise = Promise.all([getParameterStore(), dashboard.getCategories(tableId)]).then(([store, categories]) => ({ store, categories })).catch(error => { costContextPromise = null; throw error; });
+    }
+    return costContextPromise;
+  };
+  const readCost = async () => readCurrentAggregate({
+    ...await costContext(), saved: currentConfig.dataConditions[0],
+    query: conditions => dashboard.getPreviewData(conditions),
+    onSelection: selected => {
+      const key = JSON.stringify(selected);
+      if (displayedSelection !== key) {
+        displayedSelection = key;
+        byId('metric-value').textContent = '—';
+        byId('metric-status').textContent = '正在更新…';
+        document.querySelector('.metric').setAttribute('aria-busy', 'true');
+      }
+    },
+  });
   const aggregateHost = {
-    getData: () => metric === 'FILTERS' ? dashboard.getData() : dashboard.getPreviewData(currentConfig.dataConditions),
+    getData: () => metric === 'FILTERS' ? dashboard.getData() : readCost(),
     onConfigChange: callback => dashboard.onConfigChange(callback),
     onDataChange: callback => dashboard.onDataChange(event => {
       if (metric === 'FILTERS') callback(event);
-      // Cost queries are refreshed on the timer. Ignore their own query-result
-      // notifications so preview responses cannot recursively request themselves.
+      // Cost preview responses also send notifications. They must not recurse.
     }),
   };
   const binding = attachViewData(aggregateHost, {
@@ -291,34 +313,15 @@ async function start() {
   });
   cleanup.push(binding.dispose);
   if (metric !== 'FILTERS') {
-    let refreshTimer;
     let stopped = false;
     const subscriptions = [];
-    const requestRefresh = () => {
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { if (!stopped) binding.refresh(); }, 1500);
-    };
-    cleanup.push(() => { stopped = true; clearTimeout(refreshTimer); for (const off of subscriptions) off(); });
-    // Selector writes and hourly source changes trigger fresh aggregates. A query
-    // response cannot trigger another query, and unchanged selectors do no work.
-    (async () => {
-      const store = await getParameterStore();
-      let previous = null;
-      const checkParameters = async () => {
-        const state = JSON.stringify(await Promise.all(FILTER_DIMENSIONS.map(d => store.read(d.key))));
-        if (stopped) return;
-        if (previous !== null && state !== previous) requestRefresh();
-        previous = state;
-      };
-      await checkParameters();
-      if (stopped) return;
-      subscriptions.push(store.listen(() => { checkParameters().catch(() => {}); }));
-      const poll = setInterval(() => { if (document.visibilityState === 'visible') checkParameters().catch(() => {}); }, 15000);
-      subscriptions.push(() => clearInterval(poll));
-      const source = await base.getTableById(currentConfig.dataConditions[0].tableId);
-      if (stopped) return;
-      subscriptions.push(source.onRecordAdd(requestRefresh), source.onRecordModify(requestRefresh), source.onRecordDelete(requestRefresh));
-    })().catch(() => {});
+    const requestRefresh = () => { if (!stopped && document.visibilityState === 'visible') binding.refresh(); };
+    // Bounded polling cannot be postponed forever by a stream of formula events.
+    // It reads only selector state and four aggregates, never campaign records.
+    const poll = setInterval(requestRefresh, 5000);
+    document.addEventListener('visibilitychange', requestRefresh);
+    cleanup.push(() => { stopped = true; clearInterval(poll); document.removeEventListener('visibilitychange', requestRefresh); for (const off of subscriptions) off(); });
+    costContext().then(({ store }) => { if (!stopped) subscriptions.push(store.listen(requestRefresh)); }).catch(() => {});
   }
   await binding.refresh();
 }
